@@ -39,3 +39,7 @@ for y in range(2012,2026):
 T=json.load(open(APP+'/src/terrain.json'))['bounds']
 print(len(pts),'in map',sum(T['s']<a<T['n'] and T['w']<o<T['e'] for a,o,_ in pts))
 json.dump(dict(pts=pts,ring=[[round(x,4),round(y,4)] for x,y in max(shapely.get_parts(shapely.simplify(S,.0005)),key=lambda q:q.area).exterior.coords]),open('sa.json','w'))
+
+import datetime
+E0=datetime.date(2012,1,1);i=out['code'].index('540606');sa=json.load(open('sa.json'))
+json.dump(dict(p=[[round((a-18.5)*1e4),round((o-100)*1e4),(datetime.date.fromisoformat(t)-E0).days] for a,o,t in sa['pts']],ring=[[b,a] for a,b in sa['ring']],f=round(out['p'][i]),lo=out['lo'][i],hi=out['hi'][i],last=out['v'][i][-1]),open(APP+'/src/saiap.json','w'),separators=(',',':'))

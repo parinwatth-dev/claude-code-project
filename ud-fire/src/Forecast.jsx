@@ -3,23 +3,35 @@ import { motion } from 'framer-motion';
 import { Crosshair, Minus, Plus, Search, X } from 'lucide-react';
 import { plusDays } from './data.js';
 import { useStore } from './store.jsx';
-import { Card, Count, Ghost, Primary, Tabs, Toggle, useReady } from './ui.jsx';
+import { Card, Count, Ghost, Primary, Tabs, useReady } from './ui.jsx';
 
 const num = (n) => Math.round(n).toLocaleString('en-US');
 const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 const NEXT = '2570', KX = Math.cos((13 * Math.PI) / 180);
 const W = 8.4 * KX, H = 14.95; // กรอบประเทศ หน่วยองศา
 const CUTS = { density: [5, 15, 30, 60], count: [5, 20, 60, 200] };
-// ประเภทพื้นที่ แต่ละจุดอยู่ได้ประเภทเดียว: เขตอนุรักษ์มาก่อน แล้วดูสิ่งปกคลุมดิน
-const LAND = ['ป่าอนุรักษ์', 'ป่านอกเขตอนุรักษ์', 'พื้นที่เกษตร', 'พื้นที่เมือง', 'ทุ่งหญ้า น้ำ และอื่นๆ'];
+// แต่ละจุดอยู่ได้ประเภทเดียว: ป่าอนุรักษ์มาก่อน ตามด้วยป่าสงวน แล้วจึงดูสิ่งปกคลุมดินนอกเขตป่า
+// cats ชี้ไปที่คอลัมน์ใน national.json (land.a, land.c, land.p)
+const TYPES = [
+  { name: 'ป่าอนุรักษ์', cats: [0] },
+  { name: 'ป่าสงวนแห่งชาติ', cats: [1, 2] },
+  { name: 'ป่าสงวน ส่วนที่มีต้นไม้', short: 'ส่วนที่มีต้นไม้', cats: [1], sub: true },
+  { name: 'ป่าสงวน ส่วนเกษตรและอื่นๆ', short: 'ส่วนเกษตรและอื่นๆ', cats: [2], sub: true },
+  { name: 'พื้นที่เกษตรนอกเขตป่า', cats: [3] },
+  { name: 'พื้นที่เมืองนอกเขตป่า', cats: [4] },
+  { name: 'สวนไม้ น้ำ และอื่นๆ นอกเขตป่า', cats: [5] },
+];
+const LAND = TYPES.map((t) => t.name);
+const add = (l, f) => TYPES[l].cats.reduce((s, c) => s + f(c), 0);
 /** จำนวนจุดของตำบล i ปี y (2555–2568 หรือ 2570) ในประเภทพื้นที่ l (-1 = ทั้งตำบล) */
 const amount = (d, i, y, l) => {
-  if (y === NEXT) return l < 0 ? d.p[i] : d.land.p[i][l];
-  const j = y - 2555, c = d.land.c[i];
-  return l < 0 ? d.v[i][j] : l < 4 ? c[l * 14 + j] : d.v[i][j] - c[j] - c[14 + j] - c[28 + j] - c[42 + j];
+  if (y === NEXT) return l < 0 ? d.p[i] : add(l, (c) => d.land.p[i][c]);
+  const j = y - 2555, v = d.land.c[i];
+  return l < 0 ? d.v[i][j] : add(l, (c) => (c < 5 ? v[c * 14 + j] : d.v[i][j] - v[j] - v[14 + j] - v[28 + j] - v[42 + j] - v[56 + j]));
 };
-const areaOf = (d, i, l) => (l < 0 ? d.area[i] : d.land.a[i][l]);
-const perArea = (d, i, v, l) => (v / Math.max(areaOf(d, i, l), l < 0 ? 1 : 5)) * 100;
+const areaOf = (d, i, l) => (l < 0 ? d.area[i] : add(l, (c) => d.land.a[i][c]));
+// พื้นที่เล็กเกินไปทำให้ค่าต่อพื้นที่พุ่งเกินจริง จึงใช้ขั้นต่ำ 5 ตร.กม. หรือ 10% ของตำบล
+const perArea = (d, i, v, l) => (v / Math.max(areaOf(d, i, l), l < 0 ? 1 : Math.max(5, d.area[i] * 0.1))) * 100;
 const FILL = [0.1, 0.28, 0.48, 0.72, 1];
 
 let cache;
@@ -40,9 +52,9 @@ const load = () => (cache ||= fetch('national.json').then((r) => { if (!r.ok) th
     return { path, box };
   };
   d.shape = d.geo.map(draw);
-  d.zone = draw(d.pa).path;
+  d.zone = { pa: draw(d.pa).path, nrf: draw(d.nrf).path };
   d.community = draw(Object.values(d.cf).flat().flatMap((x) => x.g)).path;
-  delete d.geo; delete d.pa;
+  delete d.geo; delete d.pa; delete d.nrf;
   d.province = d.a.map((a) => d.amp[a][0]);
   d.key = d.name.map((n, i) => `${n} ${d.amp[d.a[i]][1]} ${d.pro[d.province[i]]}`);
   return d;
@@ -64,7 +76,7 @@ function National({ d, go }) {
   const [year, setYear] = useState(NEXT);
   const [unit, setUnit] = useState('density');
   const [land, setLand] = useState(-1);
-  const [zones, setZones] = useState(false);
+  const [zones, setZones] = useState('');
   const [pro, setPro] = useState(-1);
   const [pick, setPick] = useState(null);
   const [q, setQ] = useState('');
@@ -106,10 +118,12 @@ function National({ d, go }) {
         <select id="land" aria-label="ประเภทพื้นที่" value={land} onChange={(e) => setLand(+e.target.value)} className="field !w-auto max-w-full font-semibold">
           <option value={-1}>ทุกประเภทพื้นที่</option>
           {LAND.map((n, i) => <option key={n} value={i}>{n}</option>)}
-          <optgroup label="รอแนวเขตจากกรมป่าไม้"><option disabled>ป่าสงวนแห่งชาติ</option><option disabled>ป่าชุมชน (มีเฉพาะบางตำบลใน จ.น่าน)</option></optgroup>
+          <optgroup label="ยังไม่มีแนวเขตทั่วประเทศ"><option disabled>ป่าชุมชน (มีเฉพาะบางตำบลใน จ.น่าน)</option></optgroup>
         </select>
         <Tabs label="หน่วย" items={['ต่อ 100 ตร.กม.', 'จำนวนจุด']} value={unit === 'density' ? 'ต่อ 100 ตร.กม.' : 'จำนวนจุด'} onChange={(x) => setUnit(x === 'จำนวนจุด' ? 'count' : 'density')} />
-        <div className="flex items-center gap-1 text-sm font-semibold"><Toggle label="แสดงเส้นเขตป่าอนุรักษ์" on={zones} onChange={setZones} />เส้นเขตป่าอนุรักษ์</div>
+        <select id="zones" aria-label="เส้นเขตบนแผนที่" value={zones} onChange={(e) => setZones(e.target.value)} className="field !w-auto">
+          <option value="">ไม่แสดงเส้นเขตป่า</option><option value="pa">เส้นเขตป่าอนุรักษ์</option><option value="nrf">เส้นเขตป่าสงวน</option>
+        </select>
       </div>
 
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -132,14 +146,16 @@ function National({ d, go }) {
       </div>
       <Card i={6} title="ประเภทพื้นที่แบ่งอย่างไร">
         <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-white/90">
-          <li><b>ป่าอนุรักษ์</b> ตามแนวเขต 361 แห่ง (อุทยาน เขตรักษาพันธุ์สัตว์ป่า และอื่นๆ) มาตราส่วน 1:50,000 นับทุกจุดในเขต แม้เป็นที่ทำกิน</li>
-          <li><b>ป่านอกเขตอนุรักษ์ เกษตร เมือง</b> จำแนกจากภาพดาวเทียมปี 2564 ป่านอกเขตจึงรวมป่าสงวน ป่าชุมชน และสวนไม้ยืนต้น เช่น ยางพารา</li>
-          <li><b>ป่าสงวนและป่าชุมชนทั่วประเทศ</b> ยังแยกไม่ได้ กรมป่าไม้มีไฟล์ให้ดาวน์โหลดที่ <a className="underline" href="https://data.forest.go.th/dataset/reserve_forest">data.forest.go.th</a> แต่เว็บปิดการดึงอัตโนมัติ ต้องดาวน์โหลดเองแล้วนำมาเพิ่ม</li>
-          <li>ทดสอบย้อนหลัง 9 ปี คลาดเคลื่อนเฉลี่ยต่อตำบล: {LAND.slice(0, 4).map((n, l) => `${n} ${d.land.mae[l].toFixed(1)} จุด (จริงเฉลี่ย ${d.land.mean[l].toFixed(1)})`).join(', ')}</li>
+          <li><b>ป่าอนุรักษ์</b> ตามแนวเขต 361 แห่ง (อุทยาน เขตรักษาพันธุ์สัตว์ป่า และอื่นๆ) มาตราส่วน 1:50,000</li>
+          <li><b>ป่าสงวนแห่งชาติ</b> ตามแนวเขต 1,221 ป่าของกรมป่าไม้ (ชุดข้อมูลปี 2562) เฉพาะส่วนที่ไม่ซ้อนกับป่าอนุรักษ์ และยังไม่ได้หักที่ดิน ส.ป.ก. จึงแยกส่วนที่มีต้นไม้กับส่วนเกษตรและอื่นๆ ให้ดู ใช้รับรองแนวเขตตามกฎหมายไม่ได้</li>
+          <li><b>เกษตร เมือง และอื่นๆ</b> นับเฉพาะนอกเขตป่าทั้งสอง จำแนกจากภาพดาวเทียมปี 2564 สวนยางและไม้ผลอยู่ในกลุ่มสวนไม้</li>
+          <li><b>ป่าชุมชน</b> มีแนวเขตเฉพาะ ต.น้ำมวบ และ ต.ทุ่งศรีทอง จ.น่าน แสดงในรายละเอียดตำบล</li>
+          <li>ค่าต่อ 100 ตร.กม. ของแต่ละประเภท ใช้พื้นที่ขั้นต่ำ 5 ตร.กม. หรือ 10% ของตำบล เพื่อไม่ให้พื้นที่เล็กมากมีค่าสูงเกินจริง</li>
+          <li>ทดสอบย้อนหลัง 9 ปี คลาดเคลื่อนเฉลี่ยต่อตำบล: {['ป่าอนุรักษ์', 'ป่าสงวนส่วนที่มีต้นไม้', 'ป่าสงวนส่วนเกษตรและอื่นๆ', 'เกษตรนอกเขตป่า'].map((n, l) => `${n} ${d.land.mae[l].toFixed(1)} จุด (จริงเฉลี่ย ${d.land.mean[l].toFixed(1)})`).join(', ')}</li>
         </ul>
       </Card>
       <Proof val={d.val} />
-      <p className="text-[13px] leading-relaxed text-white/75">จำนวนจุดความร้อนนับเดือน ม.ค.–พ.ค. ตามเขตปกครองทั้งตำบล จึงไม่ตรงกับตัวเลขพื้นที่นำร่องในรายงานโครงการ แบบจำลองนี้สร้างแยกจากโมเดลใน udfire.com ที่มา: NASA FIRMS (VIIRS S-NPP และ MODIS), ฝนจาก NASA POWER, ดัชนี Niño 3.4 จาก NOAA PSL, เขตตำบลจาก <a className="underline" href="https://github.com/chingchai/OpenGISData-Thailand">OpenGISData-Thailand</a> (<a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) ป่าอนุรักษ์จาก <a className="underline" href="https://data.opendevelopmentmekong.net/dataset/thailand-protected-areas">Open Development Mekong</a> สิ่งปกคลุมดินจาก © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0) ปรับเส้นเขตให้ง่ายลงเพื่อแสดงผล</p>
+      <p className="text-[13px] leading-relaxed text-white/75">จำนวนจุดความร้อนนับเดือน ม.ค.–พ.ค. ตามเขตปกครองทั้งตำบล จึงไม่ตรงกับตัวเลขพื้นที่นำร่องในรายงานโครงการ แบบจำลองนี้สร้างแยกจากโมเดลใน udfire.com ที่มา: NASA FIRMS (VIIRS S-NPP และ MODIS), ฝนจาก NASA POWER, ดัชนี Niño 3.4 จาก NOAA PSL, เขตตำบลจาก <a className="underline" href="https://github.com/chingchai/OpenGISData-Thailand">OpenGISData-Thailand</a> (<a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) ป่าอนุรักษ์จาก <a className="underline" href="https://data.opendevelopmentmekong.net/dataset/thailand-protected-areas">Open Development Mekong</a> ป่าสงวนจาก <a className="underline" href="https://data.forest.go.th/dataset/reserve_forest">กรมป่าไม้</a> สิ่งปกคลุมดินจาก © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0) ปรับเส้นเขตให้ง่ายลงเพื่อแสดงผล</p>
     </div>
   );
 }
@@ -175,7 +191,7 @@ function Country({ d, values, cuts, pro, pick, setPick, label, fmt, unit, zones 
         if (!out) { g.globalAlpha = FILL[cuts.filter((x) => values[i] >= x).length]; g.fillStyle = accent; g.fill(path, 'evenodd'); }
         if (v.z > 3) { g.globalAlpha = 0.55; g.strokeStyle = '#161618'; g.lineWidth = 0.8 / k; g.stroke(path); }
       });
-      if (zones) { g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1.2 / k; g.stroke(d.zone); }
+      if (zones) { g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1.2 / k; g.stroke(d.zone[zones]); }
       if (v.z > 3) { g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1.5 / k; g.setLineDash([4 / k, 3 / k]); g.stroke(d.community); g.setLineDash([]); }
       if (pick !== null) { g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 3 / k; g.stroke(d.shape[pick].path); }
     });
@@ -247,12 +263,13 @@ function Lands({ d, i, land, setLand }) {
     <>
       <h3 className="mt-5 text-sm font-semibold">แบ่งตามประเภทพื้นที่</h3>
       <div className="mt-1 grid grid-cols-[minmax(0,1fr)_62px_52px_52px] gap-2 px-2 text-right text-[13px] text-white/80"><span className="text-left">กดเพื่อดูเฉพาะประเภท</span><span>ตร.กม.</span><span>2568</span><span>2570</span></div>
-      {LAND.map((n, l) => (
-        <button key={n} type="button" aria-pressed={land === l} onClick={() => setLand(land === l ? -1 : l)} className={`grid min-h-11 grid-cols-[minmax(0,1fr)_62px_52px_52px] items-center gap-2 rounded-xl px-2 text-right text-sm tabular-nums ${land === l ? 'bg-white/14' : 'hover:bg-white/10'}`}>
-          <span className="min-w-0 text-left">{n}<span className="mt-1 block h-1.5 rounded-full bg-white/14"><span style={{ width: `${(d.land.a[i][l] / total) * 100}%` }} className="block h-full rounded-full bg-white/70" /></span></span>
-          <span>{num(d.land.a[i][l])}</span><span>{num(amount(d, i, 2568, l))}</span><b>{num(amount(d, i, NEXT, l))}</b>
+      {TYPES.map((t, l) => (
+        <button key={t.name} type="button" aria-label={t.name} aria-pressed={land === l} onClick={() => setLand(land === l ? -1 : l)} className={`grid min-h-11 grid-cols-[minmax(0,1fr)_62px_52px_52px] items-center gap-2 rounded-xl px-2 text-right text-sm tabular-nums ${t.sub ? 'text-white/85' : ''} ${land === l ? 'bg-white/14' : 'hover:bg-white/10'}`}>
+          <span className={`min-w-0 text-left ${t.sub ? 'pl-4' : ''}`}>{t.short || t.name}<span className="mt-1 block h-1.5 rounded-full bg-white/14"><span style={{ width: `${(areaOf(d, i, l) / total) * 100}%` }} className={`block h-full rounded-full ${t.sub ? 'bg-white/45' : 'bg-white/70'}`} /></span></span>
+          <span>{num(areaOf(d, i, l))}</span><span>{num(amount(d, i, 2568, l))}</span><b>{num(amount(d, i, NEXT, l))}</b>
         </button>
       ))}
+      {d.nrfIn[i].length > 0 && <p className="mt-2 px-2 text-[13px] leading-relaxed text-white/85"><b className="text-white">เขตป่าสงวนที่อยู่ในตำบล</b> {d.nrfIn[i].map((n) => d.nrfNames[n]).join(', ')}</p>}
       {forests && <>
         <h3 className="mt-4 text-sm font-semibold">ป่าชุมชนในตำบล</h3>
         <div className="mt-1 grid grid-cols-[minmax(0,1fr)_62px_84px] gap-2 px-2 text-right text-[13px] text-white/80"><span /><span>ไร่</span><span>จุด 2564–68</span></div>
