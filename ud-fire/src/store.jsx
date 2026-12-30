@@ -5,6 +5,7 @@ import { ACCENTS, iso } from './data.js';
 /**
  * ข้อมูลสองชุด
  *  local  : การตั้งค่า ร่างฟอร์ม และจุดความร้อนที่นำเข้า (เบราว์เซอร์นี้)
+ *  คนทั่วไปอ่านฐานข้อมูลทีมไม่ได้ตามกฎสิทธิ์ (read: interact) หน้านี้จึงสลับไปเก็บในเบราว์เซอร์ให้ ใช้ได้ครบทุกปุ่ม
  *  shared : รายงาน งาน และความก้าวหน้า (ฐานข้อมูลร่วมของหน้า ถ้าไม่มีจะเก็บในเบราว์เซอร์นี้)
  */
 const LOCAL = 'udfire-local-1', SHARED = 'udfire-shared-1';
@@ -72,7 +73,7 @@ export function StoreProvider({ children }) {
       apply(value);
       if (db.current) {
         try { const ref = db.current.doc(`${key}/${id}`); await (value ? ref.set(value) : ref.delete()); }
-        catch { apply(before); setNotice('บันทึกไม่สำเร็จ บัญชีนี้อาจมีสิทธิ์ดูอย่างเดียว'); }
+        catch { apply(before); setNotice('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตหรือสิทธิ์ของบัญชีนี้'); }
       } else if (!save(SHARED, live.current)) setNotice('เบราว์เซอร์นี้ไม่ยอมให้เก็บข้อมูล รายการจะหายเมื่อปิดหน้า');
     };
     const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

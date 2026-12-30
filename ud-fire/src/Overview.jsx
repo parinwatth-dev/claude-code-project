@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowDownRight, Check, ChevronRight } from 'lucide-react';
-import { FORECAST, FORESTS, PER_FOREST, PILOTS, SUGGESTED, TAMBON, forestShare, plusDays, season, share, thai } from './data.js';
+import { FORECAST, FORESTS, PER_FOREST, PILOTS, SUGGESTED, TAMBON, forestShare, placeOf, plusDays, season, share, thai } from './data.js';
 import { useStore } from './store.jsx';
 import { Card, Count, Ghost, Tabs, Toggle, useReady } from './ui.jsx';
 
@@ -132,7 +132,7 @@ export default function Overview({ go }) {
         <Card i={9} title="รายงานล่าสุด" action={<More onClick={() => go('field')} label="เปิดหน้ารายงานภาคสนาม" />} className="md:col-span-2 lg:col-span-1">
           {reports.length ? (
             <ul className="divide-y divide-white/10">{reports.slice(0, 4).map((r) => (
-              <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 text-sm"><span className="min-w-0"><b className="font-semibold">{r.type}</b> <span className="text-white/80">{FORESTS.find((f) => f.id === r.forest)?.name}</span></span><span className="shrink-0 text-[13px] text-white/80">{thai(r.date)}</span></li>
+              <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 text-sm"><span className="min-w-0"><b className="font-semibold">{r.type}</b> <span className="text-white/80">{placeOf(r)}</span></span><span className="shrink-0 text-[13px] text-white/80">{thai(r.date)}</span></li>
             ))}</ul>
           ) : <div className="flex flex-1 flex-col items-start justify-center gap-3"><p className="text-sm text-white/85">ยังไม่มีรายงานจากภาคสนาม</p><Ghost onClick={() => go('field')}>เริ่มบันทึก</Ghost></div>}
         </Card>

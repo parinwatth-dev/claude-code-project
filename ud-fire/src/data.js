@@ -15,6 +15,7 @@ export const FORESTS = [
   { id: 'thawa', name: 'บ้านท่าวะ' },
   { id: 'palaonuea', name: 'บ้านป่าเลาเหนือ' },
 ];
+export const placeOf = (r) => (r.forest === 'other' ? r.place : FORESTS.find((f) => f.id === r.forest)?.name) || '';
 export const PER_FOREST = [
   { id: 'pits', name: 'หลุมดักความชื้น + Biochar', unit: 'หลุม', goal: 500, step: 25 },
   { id: 'patrol', name: 'ลาดตระเวนร่วมในฤดูไฟ', unit: 'ครั้ง', goal: 12, step: 1 },

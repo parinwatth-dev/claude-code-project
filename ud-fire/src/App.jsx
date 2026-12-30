@@ -10,11 +10,11 @@ import { Field, Measures, Preferences, Tasks } from './Pages.jsx';
 import { Primary } from './ui.jsx';
 
 const NAV = {
-  overview: ['ภาพรวม', LayoutGrid, Overview], forecast: ['คาดการณ์รายตำบล', TrendingUp, Forecast], map: ['แผนที่ ต.สะเอียบ', MapIcon, MapPage], measures: ['มาตรการเปียก-ป้อง-ป่า', Droplets, Measures],
+  forecast: ['คาดการณ์รายตำบล', TrendingUp, Forecast], overview: ['ภาพรวมโครงการ', LayoutGrid, Overview], map: ['แผนที่ ต.สะเอียบ', MapIcon, MapPage], measures: ['มาตรการเปียก-ป้อง-ป่า', Droplets, Measures],
   field: ['รายงานภาคสนาม', ClipboardList, Field], tasks: ['งาน', ListChecks, Tasks], preferences: ['ตั้งค่า', SlidersHorizontal, Preferences],
 };
-const fromHash = () => (NAV[location.hash.slice(1)] ? location.hash.slice(1) : 'overview');
-const MODE = { shared: 'ข้อมูลร่วมของทีม', connecting: 'กำลังเชื่อมต่อ', local: 'บันทึกในเครื่องนี้' };
+const fromHash = () => (NAV[location.hash.slice(1)] ? location.hash.slice(1) : 'forecast');
+const MODE = { shared: 'ข้อมูลร่วมของทีม', connecting: 'กำลังเชื่อมต่อ', local: 'บันทึกในเบราว์เซอร์นี้' };
 
 export default function App() {
   const { settings, notice, mode } = useStore();

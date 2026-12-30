@@ -32,6 +32,7 @@ const amount = (d, i, y, l) => {
 const areaOf = (d, i, l) => (l < 0 ? d.area[i] : add(l, (c) => d.land.a[i][c]));
 // พื้นที่เล็กเกินไปทำให้ค่าต่อพื้นที่พุ่งเกินจริง จึงใช้ขั้นต่ำ 5 ตร.กม. หรือ 10% ของตำบล
 const perArea = (d, i, v, l) => (v / Math.max(areaOf(d, i, l), l < 0 ? 1 : Math.max(5, d.area[i] * 0.1))) * 100;
+const LEVELS = ['ต่ำ', 'ปานกลาง', 'ค่อนข้างสูง', 'สูง', 'สูงมาก'];
 const FILL = [0.1, 0.28, 0.48, 0.72, 1];
 
 let cache;
@@ -128,11 +129,11 @@ function National({ d, go }) {
 
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Card i={4} className="!p-2.5"><Country d={d} values={values} cuts={CUTS[unit]} pro={pro} pick={pick} setPick={setPick} label={`${year === NEXT ? 'คาดการณ์ 2570' : `ค่าจริง ${year}`} ${land < 0 ? '' : LAND[land]} รวม ${num(sum)} จุด`} fmt={fmt} unit={unit} zones={zones} /></Card>
-        <div className="grid min-w-0 gap-3.5">
+        <div className="order-first grid min-w-0 gap-3.5 lg:order-none">
           {pick !== null && <Detail key={pick} d={d} i={pick} go={go} land={land} setLand={setLand} rank={order.indexOf(pick) + 1} onClose={() => setPick(null)} rankNote={`${year === NEXT ? 'คาดการณ์ 2570' : `ปี ${year}`} ${unit === 'density' ? 'ต่อพื้นที่' : 'ตามจำนวน'}${land < 0 ? '' : ` ใน${LAND[land]}`}`} />}
           <Card i={5} title={q || pro >= 0 ? `พบ ${num(list.length)} ตำบล` : `ตำบลสูงสุดของประเทศ${land < 0 ? '' : ` ใน${LAND[land]}`}`}>
-            <label className="relative block"><Search size={18} className="pointer-events-none absolute top-3.5 left-3.5 text-white/80" /><input id="tambon-search" type="search" aria-label="ค้นหาตำบล อำเภอ หรือจังหวัด" placeholder="ค้นหาตำบล อำเภอ จังหวัด" value={q} onChange={(e) => setQ(e.target.value)} className="field !pl-11" /></label>
-            <ol className="mt-2 max-h-[420px] overflow-y-auto">
+            <label className="relative block"><Search size={18} className="pointer-events-none absolute top-3.5 left-3.5 text-white/80" /><input id="tambon-search" type="search" aria-label="ค้นหาตำบล อำเภอ หรือจังหวัด" placeholder="พิมพ์ชื่อตำบลของคุณ" value={q} onChange={(e) => setQ(e.target.value)} className="field !pl-11" /></label>
+            <ol className="mt-2 max-h-60 lg:max-h-[420px] overflow-y-auto">
               {list.slice(0, 50).map((i) => (
                 <li key={i}><button type="button" aria-pressed={pick === i} onClick={() => setPick(i)} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left text-sm ${pick === i ? 'bg-white/14' : 'hover:bg-white/10'}`}>
                   <span className="min-w-0 flex-1"><b className="font-semibold">ต.{d.name[i]}</b><span className="block text-[13px] text-white/80">{where(d, i)}</span></span><b className="text-base tabular-nums">{fmt(values[i])}</b>
@@ -238,15 +239,19 @@ function Country({ d, values, cuts, pro, pick, setPick, label, fmt, unit, zones 
 function Detail({ d, i, go, land, setLand, rank, rankNote, onClose }) {
   const s = useStore();
   const [set, setSet] = useState('VIIRS');
+  const box = useRef(null);
+  useEffect(() => { if (innerWidth < 1024) box.current.scrollIntoView({ block: 'start', behavior: s.animated ? 'smooth' : 'auto' }); }, []);
+  const lv = CUTS.density.filter((x) => perArea(d, i, d.p[i], -1) >= x).length;
   const v = set === 'VIIRS' || land >= 0;
   const bars = v ? [...d.v[i].map((_, j) => ({ y: 2555 + j, n: amount(d, i, 2555 + j, land), test: land < 0 && j >= 5 ? d.b[i][j - 5] : null })), { y: 2569, n: null }, { y: 2570, n: amount(d, i, NEXT, land), next: true }] : d.m[i].map((n, j) => ({ y: 2544 + j, n }));
   return (
     <Card title={`ต.${d.name[i]}`} action={<button type="button" aria-label="ปิดรายละเอียด" onClick={onClose} className="-my-1.5 -mr-2 grid h-11 w-11 place-items-center rounded-full hover:bg-white/10"><X size={18} /></button>}>
-      <p className="-mt-3 text-sm text-white/80">{where(d, i)} พื้นที่ราว {num(d.area[i])} ตร.กม.</p>
+      <p ref={box} className="-mt-3 scroll-mt-20 text-sm text-white/80">{where(d, i)} พื้นที่ราว {num(d.area[i])} ตร.กม.</p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <p className="text-[38px] leading-none font-bold"><Count value={amount(d, i, NEXT, land)} format={num} /><span className="text-base font-medium text-white/80"> จุด ฤดู 2570</span></p>
         <p className="text-sm text-white/85">{land < 0 ? <>ช่วงที่เป็นไปได้ <b className="text-white">{num(d.lo[i])}–{num(d.hi[i])}</b></> : <>ใน<b className="text-white">{LAND[land]}</b></>}</p>
       </div>
+      {land < 0 && <p className="mt-3 rounded-xl border border-white/20 px-3.5 py-2.5 text-sm leading-relaxed">ความเสี่ยงไฟฤดูหน้า <b className={lv > 2 ? 'text-accent' : ''}>{LEVELS[lv]}</b> คาดว่าดาวเทียมจะพบไฟราว {num(d.p[i])} จุดในช่วง ม.ค.–พ.ค. 2570 ปี 2568 พบจริง {num(d.v[i][13])} จุด</p>}
       <p className="mt-2 text-[13px] text-white/80">อันดับ {num(rank)} จาก {num(d.p.length)} ({rankNote})</p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{v ? 'จำนวนจุดต่อฤดูไฟ' : 'ย้อนหลัง 25 ปี'}</h3>{land < 0 && <Tabs label="ดาวเทียม" items={['VIIRS', 'MODIS']} value={set} onChange={setSet} />}</div>
       <History key={set + land} bars={bars} />

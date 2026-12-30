@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Copy, MapPin, Minus, Plus, Trash2 } from 'lucide-react';
-import { ACCENTS, FORESTS, PER_FOREST, REPORT_TYPES, STATUSES, TAMBON, forestShare, plusDays, share, thai } from './data.js';
+import { ACCENTS, FORESTS, placeOf, PER_FOREST, REPORT_TYPES, STATUSES, TAMBON, forestShare, plusDays, share, thai } from './data.js';
 import { useStore } from './store.jsx';
 import { NoTasks, TaskRow } from './Overview.jsx';
 import { Card, Count, Ghost, Primary, Tabs, Toggle } from './ui.jsx';
 
-const label = 'grid gap-1.5 text-sm font-semibold';
+const label = 'grid min-w-0 grid-cols-1 gap-1.5 text-sm font-semibold';
 const bin = 'grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/75 hover:bg-white/10 hover:text-white';
 
 function Measure({ m, group }) {
@@ -46,7 +46,7 @@ export function Measures() {
 }
 
 export function Field({ go }) {
-  const { reports, draft, merge, add, put, clearDraft, locked, setNotice } = useStore();
+  const { mode, reports, draft, merge, add, put, clearDraft, locked, setNotice } = useStore();
   const [tab, setTab] = useState('ทั้งหมด');
   const set = (k) => (e) => merge('draft', { [k]: e.target.value });
   const list = reports.filter((r) => tab === 'ทั้งหมด' || r.status === tab);
@@ -58,7 +58,7 @@ export function Field({ go }) {
   };
   const copy = async () => {
     const cell = (x) => { const s = String(x ?? ''); return `"${(/^[=+\-@]/.test(s) && Number.isNaN(Number(s)) ? "'" + s : s).replaceAll('"', '""')}"`; };
-    const rows = [['ประเภท', 'พื้นที่', 'วันที่', 'รายละเอียด', 'ความชื้นดิน (%)', 'ละติจูด', 'ลองจิจูด', 'สถานะ'], ...reports.map((r) => [r.type, FORESTS.find((f) => f.id === r.forest)?.name, r.date, r.detail, r.moisture, r.lat, r.lon, r.status])];
+    const rows = [['ประเภท', 'พื้นที่', 'วันที่', 'รายละเอียด', 'ความชื้นดิน (%)', 'ละติจูด', 'ลองจิจูด', 'สถานะ'], ...reports.map((r) => [r.type, placeOf(r), r.date, r.detail, r.moisture, r.lat, r.lon, r.status])];
     try { await navigator.clipboard.writeText(rows.map((r) => r.map(cell).join(',')).join('\n')); setNotice(`คัดลอก ${reports.length} รายการแล้ว วางใน Sheets หรือ Excel ได้`); } catch { setNotice('เบราว์เซอร์ไม่อนุญาตให้คัดลอก'); }
   };
   return (
@@ -68,9 +68,10 @@ export function Field({ go }) {
           <label className={label}>ประเภท<select id="r-type" value={draft.type} onChange={set('type')} className="field font-normal">{REPORT_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
           {draft.type === REPORT_TYPES[0] && <p className="rounded-xl bg-accent px-3.5 py-2.5 text-sm leading-relaxed font-semibold text-neutral-950">ไฟกำลังลุกลาม โทร 1362 หรือ 199 ทันที แอปนี้ไม่ได้แจ้งเจ้าหน้าที่ให้อัตโนมัติ</p>}
           <div className="grid grid-cols-2 gap-3">
-            <label className={label}>ป่าชุมชน<select id="r-forest" value={draft.forest} onChange={set('forest')} className="field font-normal">{FORESTS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+            <label className={label}>พื้นที่<select id="r-forest" value={draft.forest} onChange={set('forest')} className="field font-normal">{FORESTS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="other">พื้นที่อื่น</option></select></label>
             <label className={label}>วันที่<input id="r-date" type="date" required value={draft.date} onChange={set('date')} className="field font-normal" /></label>
           </div>
+          {draft.forest === 'other' && <label className={label}>ชื่อสถานที่<input id="r-place" required maxLength={120} value={draft.place || ''} onChange={set('place')} placeholder="หมู่บ้าน ตำบล อำเภอ จังหวัด" className="field font-normal" /></label>}
           {moist && <label className={label}>ความชื้นดิน (%)<input id="r-moist" type="number" required min="0" max="100" step="0.1" value={draft.moisture} onChange={set('moisture')} className="field font-normal" /></label>}
           <label className={label}>รายละเอียด<textarea id="r-detail" rows={3} maxLength={1000} value={draft.detail} onChange={set('detail')} placeholder="สิ่งที่พบ ขนาดพื้นที่ การดำเนินการ" className="field py-3 font-normal" /></label>
           <div className="grid grid-cols-2 gap-3">
@@ -79,6 +80,7 @@ export function Field({ go }) {
           </div>
           <Ghost type="button" onClick={() => go('map')}><MapPin size={16} />เลือกพิกัดจากแผนที่</Ghost>
           <Primary disabled={locked}>บันทึกรายงาน</Primary>
+          <p className="text-[13px] leading-relaxed text-white/85">{mode === 'shared' ? 'รายงานเห็นเฉพาะทีมที่ได้รับสิทธิ์' : 'รายงานเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งถึงเจ้าหน้าที่'} พบไฟป่าโทร <a className="font-bold underline" href="tel:1362">1362</a> เหตุเพลิงไหม้โทร <a className="font-bold underline" href="tel:199">199</a></p>
         </form>
       </Card>
       <Card i={1} title={`รายงาน ${reports.length} รายการ`} action={reports.length > 0 && <Ghost onClick={copy}><Copy size={16} />คัดลอก CSV</Ghost>}>
@@ -86,7 +88,7 @@ export function Field({ go }) {
         <ul className="divide-y divide-white/10">
           {list.map(({ id, ...r }) => (
             <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-              <div className="min-w-48 flex-1 text-sm"><b className="font-semibold">{r.type}{r.moisture && ` ${r.moisture}%`}</b><p className="text-[13px] text-white/80">{FORESTS.find((f) => f.id === r.forest)?.name}, {thai(r.date)}{r.lat && `, ${r.lat}, ${r.lon}`}</p>{r.detail && <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap text-white/90">{r.detail}</p>}</div>
+              <div className="min-w-48 flex-1 text-sm"><b className="font-semibold">{r.type}{r.moisture && ` ${r.moisture}%`}</b><p className="text-[13px] text-white/80">{placeOf(r)}, {thai(r.date)}{r.lat && `, ${r.lat}, ${r.lon}`}</p>{r.detail && <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap text-white/90">{r.detail}</p>}</div>
               <select id={`status-${id}`} aria-label={`สถานะ ${r.type}`} disabled={locked} value={r.status} onChange={(e) => put('reports', id, { ...r, status: e.target.value })} className="min-h-11 rounded-xl border border-white/20 bg-white/8 px-3 text-sm">{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
               <button type="button" aria-label={`ลบรายงาน ${r.type}`} disabled={locked} onClick={() => put('reports', id, null)} className={bin}><Trash2 size={16} /></button>
             </li>
@@ -144,7 +146,7 @@ export function Preferences() {
         {row('motion', 'ภาพเคลื่อนไหว', 'การโหลดการ์ดและตัวเลขนับขึ้น')}
         {row('dim', 'หรี่ภาพพื้นหลัง', 'อ่านง่ายขึ้นในที่แสงจ้า')}
       </Card>
-      <Card i={2} title="ที่เก็บข้อมูล"><p className="text-sm leading-relaxed text-white/90">{mode === 'shared' ? 'รายงาน งาน และความก้าวหน้าใช้ร่วมกันกับทุกคนที่เปิดหน้านี้ได้ ผู้ที่มีสิทธิ์แก้ไขเท่านั้นที่บันทึกได้' : mode === 'connecting' ? 'กำลังเชื่อมต่อฐานข้อมูลร่วม' : 'รายงาน งาน และความก้าวหน้าเก็บในเบราว์เซอร์นี้เท่านั้น'} การตั้งค่าและไฟล์จุดความร้อนที่นำเข้าเก็บในเบราว์เซอร์นี้เสมอ</p></Card>
+      <Card i={2} title="ที่เก็บข้อมูล"><p className="text-sm leading-relaxed text-white/90">{mode === 'shared' ? 'รายงาน งาน และความก้าวหน้าใช้ร่วมกันเฉพาะคนที่เจ้าของหน้าให้สิทธิ์ร่วมแก้ไข คนทั่วไปมองไม่เห็น' : mode === 'connecting' ? 'กำลังเชื่อมต่อฐานข้อมูลร่วม' : 'รายงาน งาน และความก้าวหน้าเก็บในเบราว์เซอร์นี้เท่านั้น'} การตั้งค่าและไฟล์จุดความร้อนที่นำเข้าเก็บในเบราว์เซอร์นี้เสมอ</p></Card>
       <Card i={3} title="เกี่ยวกับ">
         <p className="text-sm leading-relaxed text-white/90">UD-FIRE พัฒนาโดย ผศ.ปริญวัฒน์ ธนศิรเธียรชัย มหาวิทยาลัยราชภัฏสวนสุนันทา ระบบหลักอยู่ที่ <a className="underline" href="https://www.udfire.com">udfire.com</a></p>
         <p className="mt-3 text-[13px] leading-relaxed text-white/80">ภาพพื้นหลังโดย eflon, <a className="underline" href="https://www.flickr.com/photos/eflon/5598505681">Flickr</a>, <a className="underline" href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> แปลงเป็นขาวดำ เป็นภาพบรรยากาศ ไม่ใช่พื้นที่โครงการ</p>

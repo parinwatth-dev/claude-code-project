@@ -1,5 +1,7 @@
 # UD-FIRE
 
+**เปิดใช้ได้เลย:** https://claude.ai/artifact/NNFGBjsuirNPWWQf2XDNoA (ไม่ต้องติดตั้ง) ข้อมูลที่คนทั่วไปบันทึกจะอยู่ในเบราว์เซอร์ของตัวเอง
+
 เว็บแอปสนับสนุนการตัดสินใจจัดการไฟป่า สร้างด้วย React, Tailwind CSS และ framer-motion
 
     npm install
