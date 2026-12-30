@@ -40,7 +40,7 @@ export default function App() {
         </nav>
         <main className="glass flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-[28px] backdrop-blur-2xl sm:h-full">
           <header className="relative z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3.5 sm:px-6 sm:pt-5">
-            <div className="mr-auto min-w-0"><p className="text-sm font-bold text-accent">UD-FIRE</p><h1 className="text-[26px] leading-tight font-bold">{title}</h1></div>
+            <div className="mr-auto min-w-0"><h1 className="text-[28px] leading-tight font-bold text-accent">UD-FIRE</h1><p className="text-[15px] font-semibold text-white/90">{title}</p></div>
             <span className="hidden text-[13px] text-white/80 md:block">{MODE[mode]}</span>
             <claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
             {page !== 'field' && <Primary onClick={() => go('field')} aria-label="รายงานภาคสนาม"><Plus size={18} /><span className="hidden sm:inline">รายงาน</span></Primary>}
