@@ -5,8 +5,8 @@ import { ACCENTS, iso } from './data.js';
 /**
  * ข้อมูลสองชุด
  *  local  : การตั้งค่า ร่างฟอร์ม และจุดความร้อนที่นำเข้า (เบราว์เซอร์นี้)
- *  คนทั่วไปอ่านฐานข้อมูลทีมไม่ได้ตามกฎสิทธิ์ (read: interact) หน้านี้จึงสลับไปเก็บในเบราว์เซอร์ให้ ใช้ได้ครบทุกปุ่ม
- *  shared : รายงาน งาน และความก้าวหน้า (ฐานข้อมูลร่วมของหน้า ถ้าไม่มีจะเก็บในเบราว์เซอร์นี้)
+ *  shared : รายงาน งาน และความก้าวหน้า (ฐานข้อมูลร่วมของหน้า ถ้าไม่มีสิทธิ์จะเก็บในเบราว์เซอร์นี้)
+ *  ผู้ที่ไม่มีสิทธิ์จะเห็นฐานข้อมูลเป็นชุดว่างโดยไม่มี error จึงต้องถาม can('data.write') ก่อนเชื่อมต่อ
  */
 const LOCAL = 'udfire-local-1', SHARED = 'udfire-shared-1';
 const blank = { reports: {}, tasks: {}, progress: {} };
@@ -28,6 +28,7 @@ export function StoreProvider({ children }) {
   const [mode, setMode] = useState(window.claude?.use ? 'connecting' : 'local');
   const [notice, setNotice] = useState('');
   const db = useRef(null);
+  const link = useRef({ sure: false, stop: () => {} });
   const live = useRef(shared);
   live.current = shared;
   const reduced = useReducedMotion();
@@ -40,7 +41,12 @@ export function StoreProvider({ children }) {
     if (!window.claude?.use) return;
     let off = [], ended = false;
     const timer = setTimeout(() => setMode((m) => (m === 'connecting' ? 'local' : m)), 10000);
+    link.current.stop = () => { ended = true; clearTimeout(timer); off.forEach((f) => f?.()); };
     window.claude.use('db').then(async (d) => {
+      const user = d && await window.claude.use('user');
+      const may = user ? await user.can('data.write') : null;
+      if (may === false) d = null;
+      link.current.sure = may === true;
       if (ended || !d) { clearTimeout(timer); if (!ended) setMode('local'); return; }
       // ส่งรายการที่เคยบันทึกไว้เฉพาะเครื่องขึ้นฐานข้อมูลร่วม โดยไม่ทับของเดิม
       const mine = live.current;
@@ -50,7 +56,7 @@ export function StoreProvider({ children }) {
           if (!s.exists && !s.metadata?.fromCache) await d.doc(`${key}/${id}`).set(v);
         }
         save(SHARED, blank);
-      } catch { /* ผู้ชมไม่มีสิทธิ์เขียน: เก็บไว้ในเครื่องตามเดิม */ }
+      } catch (e) { if (!link.current.sure && e?.code === 'invalid_argument') { link.current.stop(); setMode('local'); return; } }
       if (ended) return;
       const fail = () => { clearTimeout(timer); if (!db.current) setMode('local'); };
       off = ['reports', 'tasks', 'progress'].map((key) => d.collection(key).onSnapshot((snap) => {
@@ -58,7 +64,7 @@ export function StoreProvider({ children }) {
         setShared((s) => ({ ...s, [key]: Object.fromEntries(snap.docs.map((x) => [x.id, x.data()])) }));
       }, fail));
     }).catch(() => { clearTimeout(timer); setMode('local'); });
-    return () => { ended = true; clearTimeout(timer); off.forEach((f) => f?.()); };
+    return () => link.current.stop();
   }, []);
 
   const api = useMemo(() => {
@@ -73,7 +79,11 @@ export function StoreProvider({ children }) {
       apply(value);
       if (db.current) {
         try { const ref = db.current.doc(`${key}/${id}`); await (value ? ref.set(value) : ref.delete()); }
-        catch { apply(before); setNotice('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตหรือสิทธิ์ของบัญชีนี้'); }
+        catch (e) {
+          // ไม่มีสิทธิ์เขียน: เลิกใช้ฐานข้อมูลร่วม แล้วเก็บรายการนี้ในเบราว์เซอร์แทน
+          if (!link.current.sure && e?.code === 'invalid_argument') { link.current.stop(); db.current = null; setMode('local'); apply(value); save(SHARED, live.current); return; }
+          apply(before); setNotice('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตหรือสิทธิ์ของบัญชีนี้');
+        }
       } else if (!save(SHARED, live.current)) setNotice('เบราว์เซอร์นี้ไม่ยอมให้เก็บข้อมูล รายการจะหายเมื่อปิดหน้า');
     };
     const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

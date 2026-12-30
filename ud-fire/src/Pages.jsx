@@ -80,7 +80,7 @@ export function Field({ go }) {
           </div>
           <Ghost type="button" onClick={() => go('map')}><MapPin size={16} />เลือกพิกัดจากแผนที่</Ghost>
           <Primary disabled={locked}>บันทึกรายงาน</Primary>
-          <p className="text-[13px] leading-relaxed text-white/85">{mode === 'shared' ? 'รายงานเห็นเฉพาะทีมที่ได้รับสิทธิ์' : 'รายงานเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งถึงเจ้าหน้าที่'} พบไฟป่าโทร <a className="font-bold underline" href="tel:1362">1362</a> เหตุเพลิงไหม้โทร <a className="font-bold underline" href="tel:199">199</a></p>
+          <p className="text-[13px] leading-relaxed text-white/85">{mode === 'shared' ? 'รายงานเห็นได้เฉพาะผู้ร่วมแก้ไขและสมาชิกองค์กรเดียวกับเจ้าของหน้า' : 'รายงานเก็บในเบราว์เซอร์นี้เท่านั้น ไม่ได้ส่งถึงเจ้าหน้าที่'} พบไฟป่าโทร <a className="font-bold underline" href="tel:1362">1362</a> เหตุเพลิงไหม้โทร <a className="font-bold underline" href="tel:199">199</a></p>
         </form>
       </Card>
       <Card i={1} title={`รายงาน ${reports.length} รายการ`} action={reports.length > 0 && <Ghost onClick={copy}><Copy size={16} />คัดลอก CSV</Ghost>}>
@@ -146,7 +146,7 @@ export function Preferences() {
         {row('motion', 'ภาพเคลื่อนไหว', 'การโหลดการ์ดและตัวเลขนับขึ้น')}
         {row('dim', 'หรี่ภาพพื้นหลัง', 'อ่านง่ายขึ้นในที่แสงจ้า')}
       </Card>
-      <Card i={2} title="ที่เก็บข้อมูล"><p className="text-sm leading-relaxed text-white/90">{mode === 'shared' ? 'รายงาน งาน และความก้าวหน้าใช้ร่วมกันเฉพาะคนที่เจ้าของหน้าให้สิทธิ์ร่วมแก้ไข คนทั่วไปมองไม่เห็น' : mode === 'connecting' ? 'กำลังเชื่อมต่อฐานข้อมูลร่วม' : 'รายงาน งาน และความก้าวหน้าเก็บในเบราว์เซอร์นี้เท่านั้น'} การตั้งค่าและไฟล์จุดความร้อนที่นำเข้าเก็บในเบราว์เซอร์นี้เสมอ</p></Card>
+      <Card i={2} title="ที่เก็บข้อมูล"><p className="text-sm leading-relaxed text-white/90">{mode === 'shared' ? 'รายงาน งาน และความก้าวหน้าใช้ร่วมกันเฉพาะผู้ร่วมแก้ไขและสมาชิกองค์กรเดียวกับเจ้าของหน้า คนทั่วไปมองไม่เห็น' : mode === 'connecting' ? 'กำลังเชื่อมต่อฐานข้อมูลร่วม' : 'รายงาน งาน และความก้าวหน้าเก็บในเบราว์เซอร์นี้เท่านั้น'} การตั้งค่าและไฟล์จุดความร้อนที่นำเข้าเก็บในเบราว์เซอร์นี้เสมอ</p></Card>
       <Card i={3} title="เกี่ยวกับ">
         <p className="text-sm leading-relaxed text-white/90">UD-FIRE พัฒนาโดย ผศ.ปริญวัฒน์ ธนศิรเธียรชัย มหาวิทยาลัยราชภัฏสวนสุนันทา ระบบหลักอยู่ที่ <a className="underline" href="https://www.udfire.com">udfire.com</a></p>
         <p className="mt-3 text-[13px] leading-relaxed text-white/80">ภาพพื้นหลังโดย eflon, <a className="underline" href="https://www.flickr.com/photos/eflon/5598505681">Flickr</a>, <a className="underline" href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> แปลงเป็นขาวดำ เป็นภาพบรรยากาศ ไม่ใช่พื้นที่โครงการ</p>
